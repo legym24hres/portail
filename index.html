@@ -1181,7 +1181,7 @@ const T_BACK={name:'Dos',focus:'dos et trapèzes',slots:[SL('compound','lats'),S
 const T_SHOULDERS={name:'Épaules',focus:'épaules et trapèzes',slots:[SL('compound','shoulders'),SLH('isolation','épaules latérales','shoulders'),SLH('isolation','deltoïdes postérieurs','shoulders'),SL('compound','shoulders'),SL('isolation','shoulders'),SL('any','traps'),SL('any','traps'),SL('any','shoulders')]};
 const T_ARMS={name:'Bras',focus:'biceps, triceps, avant-bras',slots:[SL('compound','triceps'),SL('isolation','biceps'),SL('isolation','triceps'),SL('isolation','biceps'),SL('isolation','triceps'),SL('isolation','biceps'),SL('any','forearms'),SL('any','forearms')]};
 const T_CORE={name:'Récupération active',focus:'gainage et mobilité',light:true,slots:[SL('any','abdominals'),SL('any','abdominals'),SL('any','abdominals'),SL('any','abdominals'),SL('isolation','lower back'),SL('isolation','glutes'),SL('isolation','abductors','adductors'),SL('any','abdominals')]};
-const SPLITS={2:[[T_FULL,T_FULL],[T_UPPER,T_LOWER]],3:[[T_PUSH,T_PULL,T_LEGS],[T_UPPER,T_LOWER,T_FULL],[T_FULL,T_FULL,T_FULL]],4:[[T_UPPER,T_LOWER,T_UPPER,T_LOWER],[T_PUSH,T_PULL,T_LEGS,T_UPPER],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS]],5:[[T_PUSH,T_PULL,T_LEGS,T_UPPER,T_LOWER],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS,T_ARMS],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS]],6:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS],[T_CHEST,T_BACK,T_LEGS,T_SHOULDERS,T_ARMS,T_LOWER]],7:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS,T_CORE],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS,T_ARMS,T_CORE]]};
+const SPLITS={2:[[T_FULL,T_FULL],[T_UPPER,T_LOWER]],3:[[T_UPPER,T_LOWER,T_FULL],[T_FULL,T_FULL,T_FULL]],4:[[T_UPPER,T_LOWER,T_UPPER,T_LOWER]],5:[[T_PUSH,T_PULL,T_LEGS,T_UPPER,T_LOWER],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS]],6:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS]],7:[[T_PUSH,T_PULL,T_LEGS,T_PUSH,T_PULL,T_LEGS,T_CORE],[T_UPPER,T_LOWER,T_PUSH,T_PULL,T_LEGS,T_ARMS,T_CORE]]};
 function shuf(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function chooseSplit(n){const o=SPLITS[Math.min(7,Math.max(2,n))]||SPLITS[3];return o[Math.floor(Math.random()*o.length)];}
 function matchMech(e,mech){if(mech==='any')return true;if(mech==='compound')return e.mechanic==='compound';return e.mechanic!=='compound';}
@@ -1203,7 +1203,7 @@ function schemeFor(goal,role,first,level,variant){
   else if(goal==='Endurance musculaire'){if(role==='compound'){sets=3;reps='15-20';rest=45;}else if(role==='accessory'){sets=3;reps='20-25';rest=35;}else{sets=3;reps='20-25';rest=30;}}
   else if(goal==='Remise en forme'){if(role==='compound'){sets=3;reps='10-12';rest=75;}else if(role==='accessory'){sets=2;reps='12-15';rest=60;}else{sets=2;reps='12-15';rest=45;}}
   else if(goal==='Puissance'){if(role==='compound'){sets=first?5:4;reps=first?'3-5':'4-6';rest=first?180:150;}else if(role==='accessory'){sets=3;reps='6-8';rest=90;}else{sets=3;reps='8-10';rest=60;}}
-  else{if(role==='compound'){sets=first?4:3;reps=first?'6-10':'8-12';rest=first?120:90;}else if(role==='accessory'){sets=3;reps='10-12';rest=75;}else{sets=3;reps='12-15';rest=60;}}
+  else{if(role==='compound'){sets=first?4:3;reps=first?'6-10':'8-12';rest=first?150:120;}else if(role==='accessory'){sets=3;reps='10-12';rest=90;}else{sets=3;reps='12-15';rest=60;}}
   if(level==='Débutant')sets=Math.max(2,sets-1);else if(level==='Avancé'&&role==='compound'&&first)sets+=1;
   if(variant>0)reps=shiftReps(reps,(goal==='Devenir plus fort'||goal==='Puissance')?1:2);
   let tempo=role==='isolation'?'2-1-2':'3-1-1';
@@ -1261,7 +1261,7 @@ function generateProgram(all,{goal,days,level,gear,minutes,pref}){
     for(const sp of chosen){
       let e=sp.cands.find(c=>!used.has(c.id))||pool.find(c=>sp.slot.muscles.includes((c.primaryMuscles||[])[0]||'')&&!used.has(c.id));
       if(!e)continue; used.add(e.id); const hold=HOLD_RE.test(e.name);
-      exs.push({exId:e.id,name:e.name,muscle:(e.primaryMuscles||[]).join(', '),equipment:e.equipment||'',img:(e.images&&e.images[0])||'',sets:String(sp.sets),reps:hold?'30-45 s':sp.reps,tempo:hold?'':sp.tempo,rest:String(sp.rest),weight:'',note:''});
+      exs.push({exId:e.id,name:e.name,muscle:(e.primaryMuscles||[]).join(', '),equipment:e.equipment||'',img:(e.images&&e.images[0])||'',sets:String(sp.sets),reps:hold?'30-45 s':sp.reps,tempo:hold?'':sp.tempo,rest:String(sp.rest),weight:'',note:(sp.role==='compound'&&!exs.some(z=>/échauff/i.test(z.note||''))?'Échauffement: 2 séries légères (50 % puis 75 %) avant. ':'')+(sp.role==='isolation'?'Dernière série: 0-1 rép en réserve.':'Garde 1-2 rép en réserve (effort 8/10).')});
     }
     const fresh=cardioPool.filter(e=>!cardioUsed.has(e.id)), cc=shuf(fresh.length?fresh:cardioPool)[0];
     if(cc){cardioUsed.add(cc.id);exs.push({exId:cc.id,name:cc.name,muscle:(cc.primaryMuscles||[]).join(', '),equipment:cc.equipment||'',img:(cc.images&&cc.images[0])||'',sets:'1',reps:cardioMin+' min',tempo:'',rest:'0',weight:'',note:'Cardio'});}
@@ -1290,7 +1290,7 @@ function genForm(pid,done){
       const o2={goal:q('#g1').value,days:parseInt(q('#g2').value,10),level:q('#g3').value,gear:q('#g4').value,minutes:parseInt(q('#g5').value,10)};o2.pref=o2.gear==='Gym complet'?q('#g7').value:'';
       const dys=generateProgram(all,o2); if(!dys.length||dys.every(d=>!d.exercises.length))throw new Error('Programme vide, réessaie.');
       const pf=q('#g6').value||null;
-      const {data:d,error:e}=await sb.from('programs').insert({name:o2.goal+' · '+o2.days+' jours · '+o2.level+' (algorithme)',notes:"Généré par l'algorithme: "+o2.gear+(o2.pref&&o2.pref!==EQPREFS[0]?' ('+o2.pref+')':'')+', '+o2.minutes+' min',profile_id:pf,is_active:false,data:{days:dys}}).select().single();
+      const {data:d,error:e}=await sb.from('programs').insert({name:o2.goal+' · '+o2.days+' jours · '+o2.level+' (algorithme)',notes:"Généré par l'algorithme: "+o2.gear+(o2.pref&&o2.pref!==EQPREFS[0]?' ('+o2.pref+')':'')+', '+o2.minutes+' min. Progression: quand tu atteins le haut de la fourchette de répétitions sur toutes les séries, augmente la charge de 2,5 à 5 %. Aux 5-6 semaines, fais une semaine plus légère (moitié des séries).',profile_id:pf,is_active:false,data:{days:dys}}).select().single();
       if(e)throw new Error(e.message);
       o.remove();toast('Programme généré ✓');openEd(d);
     }catch(e){toast(e.message||String(e));}

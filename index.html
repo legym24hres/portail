@@ -1180,9 +1180,12 @@ const SPLITS={2:[[T_FULL,T_FULL],[T_UPPER,T_LOWER]],3:[[T_PUSH,T_PULL,T_LEGS],[T
 function shuf(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function chooseSplit(n){const o=SPLITS[Math.min(7,Math.max(2,n))]||SPLITS[3];return o[Math.floor(Math.random()*o.length)];}
 function matchMech(e,mech){if(mech==='any')return true;if(mech==='compound')return e.mechanic==='compound';return e.mechanic!=='compound';}
-function slotCands(pool,slot,avoid,max=12){
+const EQPREFS=['Équilibré',"Machines d'abord","Poids libres d'abord"];
+function prefOk(e,pref){const mc=e.equipment==='machine'||e.equipment==='cable';if(pref===EQPREFS[1])return mc;if(pref===EQPREFS[2])return !mc;return true;}
+function slotCands(pool,slot,avoid,max=12,pref=''){
   const base=pool.filter(e=>slot.muscles.includes((e.primaryMuscles||[])[0]||''));
-  const typed=base.filter(e=>matchMech(e,slot.mech)), list=typed.length>=3?typed:base;
+  const typed=base.filter(e=>matchMech(e,slot.mech));let list=typed.length>=3?typed:base;
+  if(pref&&pref!==EQPREFS[0]){const pl=list.filter(e=>prefOk(e,pref));if(pl.length>=3)list=pl;else{const pb=base.filter(e=>prefOk(e,pref));if(pb.length>=3)list=pb;}}
   let fresh=list.filter(e=>!avoid.has(e.id)); if(fresh.length<3)fresh=list;
   return shuf(fresh).slice(0,max);
 }
@@ -1227,7 +1230,7 @@ function genCardio(all,gear){
   const l=c.filter(e=>!e.equipment||e.equipment==='body only'||e.equipment==='other');return l.length?l:c;
 }
 const HOLD_RE=/plank|\bhold\b|wall sit|carry|dead bug|bird dog/i;
-function generateProgram(all,{goal,days,level,gear,minutes}){
+function generateProgram(all,{goal,days,level,gear,minutes,pref}){
   const pool=genPool(all,gear,level); if(pool.length<10)throw new Error("Pas assez d'exercices pour ces choix.");
   const cardioPool=genCardio(all,gear), templates=chooseSplit(days);
   const seen={},tot={};templates.forEach(t=>{tot[t.name]=(tot[t.name]||0)+1;});
@@ -1248,7 +1251,7 @@ function generateProgram(all,{goal,days,level,gear,minutes}){
     }
     fitToBudget(chosen,budget);
     for(let k=0;k<absCount;k++)chosen.push({slot:SL('isolation','abdominals'),role:'isolation',sets:absScheme.sets,reps:absScheme.reps,rest:absScheme.rest,tempo:'2-1-2',cands:[]});
-    for(const sp of chosen){sp.cands=slotCands(pool,sp.slot,avoid);sp.cands.forEach(e=>avoid.add(e.id));}
+    for(const sp of chosen){sp.cands=slotCands(pool,sp.slot,avoid,12,pref||'');sp.cands.forEach(e=>avoid.add(e.id));}
     const exs=[];
     for(const sp of chosen){
       let e=sp.cands.find(c=>!used.has(c.id))||pool.find(c=>sp.slot.muscles.includes((c.primaryMuscles||[])[0]||'')&&!used.has(c.id));
@@ -1270,6 +1273,7 @@ function genForm(pid,done){
    <label class="muted" style="flex:1;min-width:120px">Jours / semaine<select id="g2" style="width:100%">${opt(['2','3','4','5','6','7'],'4')}</select></label></div>
    <div class="row" style="flex-wrap:wrap"><label class="muted" style="flex:1;min-width:180px">Niveau<select id="g3" style="width:100%">${opt(['Débutant','Intermédiaire','Avancé'],'Intermédiaire')}</select></label>
    <label class="muted" style="flex:1;min-width:180px">Matériel<select id="g4" style="width:100%">${opt(['Gym complet','Haltères seulement','Poids du corps'])}</select></label>
+   <label class="muted" style="flex:1;min-width:180px">Priorité (gym complet)<select id="g7" style="width:100%">${opt(EQPREFS)}</select></label>
    <label class="muted" style="flex:1;min-width:120px">Durée<select id="g5" style="width:100%">${TIMES.map(t=>`<option value="${t[1]}" ${t[1]===60?'selected':''}>${t[0]}</option>`).join('')}</select></label></div>
    <label class="muted">Pour qui<select id="g6" style="width:100%"><option value="">Aucun profil (modèle)</option>${PROFS.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
    <div class="row" style="justify-content:flex-end"><button class="btn" id="gc">Annuler</button><button class="btn pri" id="gg">Générer</button></div>`);
@@ -1278,10 +1282,10 @@ function genForm(pid,done){
     try{
       if(!LIB.length)await loadLib();
       const all=LIB;
-      const o2={goal:q('#g1').value,days:parseInt(q('#g2').value,10),level:q('#g3').value,gear:q('#g4').value,minutes:parseInt(q('#g5').value,10)};
+      const o2={goal:q('#g1').value,days:parseInt(q('#g2').value,10),level:q('#g3').value,gear:q('#g4').value,minutes:parseInt(q('#g5').value,10)};o2.pref=o2.gear==='Gym complet'?q('#g7').value:'';
       const dys=generateProgram(all,o2); if(!dys.length||dys.every(d=>!d.exercises.length))throw new Error('Programme vide, réessaie.');
       const pf=q('#g6').value||null;
-      const {data:d,error:e}=await sb.from('programs').insert({name:o2.goal+' · '+o2.days+' jours · '+o2.level+' (algorithme)',notes:"Généré par l'algorithme: "+o2.gear+', '+o2.minutes+' min',profile_id:pf,is_active:false,data:{days:dys}}).select().single();
+      const {data:d,error:e}=await sb.from('programs').insert({name:o2.goal+' · '+o2.days+' jours · '+o2.level+' (algorithme)',notes:"Généré par l'algorithme: "+o2.gear+(o2.pref&&o2.pref!==EQPREFS[0]?' ('+o2.pref+')':'')+', '+o2.minutes+' min',profile_id:pf,is_active:false,data:{days:dys}}).select().single();
       if(e)throw new Error(e.message);
       o.remove();toast('Programme généré ✓');openEd(d);
     }catch(e){toast(e.message||String(e));}

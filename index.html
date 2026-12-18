@@ -451,8 +451,35 @@ async function pagePrograms(pid){
       for(const c of cu||[]){if(String(c.image_url||'').trim())continue;const k=nrm(c.name);if(!miss.has(k))miss.set(k,{name:c.name,progs:new Set()});miss.get(k).progs.add('📚 Bibliothèque');}
     }catch(e){}
     const L=[...miss.values()].sort((u,v)=>u.name.localeCompare(v.name));
-    const o=modal('<h2 style="margin:0">Exercices sans image ('+L.length+')</h2><div class="muted">Cherche chacun sur YouTube, puis colle le lien dans le programme (ou dans Mes exercices).</div>'+(L.length?'<div style="display:grid;gap:6px;max-height:60vh;overflow:auto">'+L.map(x=>'<div class="row" style="justify-content:space-between;gap:10px"><div><b>'+esc(x.name)+'</b><div class="muted" style="font-size:12px">'+esc([...x.progs].slice(0,3).join(' · '))+'</div></div><a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(x.name+' exercice')+'">▶ YouTube</a></div>').join('')+'</div>':'<div>🎉 Tous les exercices ont une image.</div>')+'<div class="row" style="justify-content:flex-end">'+(L.length?'<button class="btn" id="nicp">Copier la liste</button>':'')+'<button class="btn" id="nicl">Fermer</button></div>');
+    const o=modal('<h2 style="margin:0">Exercices sans image ('+L.length+')</h2><div class="muted">Cherche chacun sur YouTube, puis colle le lien dans le programme (ou dans Mes exercices).</div>'+(L.length?'<div style="display:grid;gap:6px;max-height:60vh;overflow:auto">'+L.map(x=>'<div class="row" style="justify-content:space-between;gap:10px"><div><b>'+esc(x.name)+'</b><div class="muted" style="font-size:12px">'+esc([...x.progs].slice(0,3).join(' · '))+'</div><div class="row" style="gap:6px;margin-top:6px"><input class="nilk" data-i="'+L.indexOf(x)+'" placeholder="Colle le lien ici" style="flex:1;min-width:0"><button class="btn sm nisv" data-i="'+L.indexOf(x)+'">🔗 Lien</button></div></div><a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(x.name+' exercice')+'">▶ YouTube</a></div>').join('')+'</div>':'<div>🎉 Tous les exercices ont une image.</div>')+'<div class="row" style="justify-content:flex-end">'+(L.length?'<button class="btn" id="nicp">Copier la liste</button>':'')+'<button class="btn" id="nicl">Fermer</button></div>');
     o.querySelector('#nicl').onclick=()=>o.remove();
+    o.querySelectorAll('.nisv').forEach(b=>b.onclick=async()=>{
+      const i=+b.dataset.i,x=L[i],inp=o.querySelector('.nilk[data-i="'+i+'"]'),url=(inp.value||'').trim();
+      if(!/^https?:\/\//i.test(url))return toast('Colle un lien qui commence par https://');
+      b.disabled=true;const t0=b.textContent;b.textContent='⏳';
+      try{
+        const lk=(t)=>nrm(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,'')).join(' ');
+        const key=lk(x.name),isImg=!ytId(url)&&/\.(jpe?g|png|webp|gif)(\?|$)/i.test(url);
+        const {data:cust,error:e1}=await sb.from('custom_exercises').select('*');if(e1)throw e1;
+        const row=(cust||[]).find(c=>lk(c.name)===key);
+        if(row){const {error}=await sb.from('custom_exercises').update(isImg?{image_url:url}:{video_url:url}).eq('id',row.id);if(error)throw error;}
+        else{const m=LIB.find(e=>lk(e.name)===key);
+          const rec={name:x.name,muscles:m&&m.primaryMuscles?m.primaryMuscles.slice(0,1):[],equipment:(m&&m.equipment)||'',instructions:'',video_url:isImg?'':url,image_url:isImg?url:''};
+          const {error}=await sb.from('custom_exercises').insert(rec);if(error)throw error;}
+        const {data:all,error:e2}=await sb.from('programs').select('id,data');if(e2)throw e2;
+        let np=0;
+        for(const p of all){let ch=false;
+          for(const d of (p.data&&p.data.days)||[])for(const e of d.exercises||[]){
+            if(lk(e.name)!==key)continue;
+            if(isImg)e.img=url;else e.video=url;ch=true;}
+          if(ch){const {error}=await sb.from('programs').update({data:p.data,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;np++;}
+        }
+        try{await loadLib()}catch(e){}
+        const rowEl=b.closest('.row[style*="space-between"]');if(rowEl)rowEl.remove();
+        const h=o.querySelector('h2');if(h){const n=o.querySelectorAll('.nisv').length;h.textContent='Exercices sans image ('+n+')';}
+        toast('✓ Lien enregistré · '+np+' programme(s) mis à jour');
+      }catch(e){toast('⚠ '+(e&&e.message||e));b.disabled=false;b.textContent=t0;}
+    });
     const cp=o.querySelector('#nicp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(L.map(x=>x.name).join('\n'));toast('Liste copiée');}catch(e){toast('Copie impossible');}};
   };
   $('#synclk').onclick=async()=>{

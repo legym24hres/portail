@@ -298,13 +298,14 @@ function showMove(el){
     (im.length?'<div style="text-align:center"><img id="mvi" src="'+esc(imgUrl(im[0]))+'" style="max-width:100%;max-height:'+(yid?'22vh':'65vh')+';border-radius:12px;background:var(--card2)"></div>':'')+
     '<div class="muted" style="text-align:center">'+(im.length>1?'Mouvement: début ↔ fin':'')+(L&&L.primaryMuscles?' · '+esc(L.primaryMuscles.join(', ')):'')+'</div>'+
     (video?'<div style="text-align:center"><a href="'+esc(video)+'" target="_blank" rel="noopener" style="color:var(--sky)">▶ Ouvrir sur YouTube</a></div>':'')+
-    (yid&&typeof sb!=='undefined'?'<div class="row" style="gap:6px;justify-content:center;align-items:center"><span class="muted">Début de l\'exercice :</span><input id="mvst" value="'+(ytStart(video)||'')+'" placeholder="ex. 25 ou 0:25" style="width:110px"><button class="btn sm" id="mvsv">Enregistrer</button></div>':''));
+    (yid&&typeof sb!=='undefined'?'<div class="row" style="gap:6px;justify-content:center;align-items:center"><span class="muted">Début de l\'exercice :</span><input id="mvst" value="'+(ytStart(video)||'')+'" placeholder="25, 0:25 ou lien" style="width:150px"><button class="btn sm" id="mvsv">Enregistrer</button></div>':''));
   const sv=o.querySelector('#mvsv');if(sv)sv.onclick=async()=>{
-    const raw=(o.querySelector('#mvst').value||'').trim();let sec=0;
-    if(raw){const m=raw.match(/^(?:(\d+):)?(\d+)$/);if(!m)return toast('Écris les secondes (25) ou minutes:secondes (0:25)');sec=(m[1]?+m[1]*60:0)+ +m[2];}
+    const raw=(o.querySelector('#mvst').value||'').trim();let sec=0,vid=yid;
+    if(/^https?:\/\//i.test(raw)){vid=ytId(raw);if(!vid)return toast('Ce lien YouTube n\'est pas valide');sec=+ytStart(raw)||0;}
+    else if(raw){const m=raw.match(/^(?:(\d+):)?(\d+)$/);if(!m)return toast('Écris les secondes (25), minutes:secondes (0:25) ou colle un lien YouTube');sec=(m[1]?+m[1]*60:0)+ +m[2];}
     sv.disabled=true;const t0=sv.textContent;sv.textContent='⏳';
     try{
-      const nu='https://www.youtube.com/watch?v='+yid+(sec?'&t='+sec:'');
+      const nu='https://www.youtube.com/watch?v='+vid+(sec?'&t='+sec:'');
       const lk=(t)=>nrm(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,'')).join(' ');
       const key=lk(name);
       const {data:cust,error:e1}=await sb.from('custom_exercises').select('*');if(e1)throw e1;
@@ -317,7 +318,7 @@ function showMove(el){
         for(const d of (pr.data&&pr.data.days)||[])for(const e of d.exercises||[]){if(lk(e.name)!==key)continue;if(e.video&&ytId(e.video)&&ytId(e.video)!==yid)continue;e.video=nu;ch=true;}
         if(ch){const {error}=await sb.from('programs').update({data:pr.data,updated_at:new Date().toISOString()}).eq('id',pr.id);if(error)throw error;np++;}}
       try{await loadLib()}catch(e){}
-      const ifr=o.querySelector('iframe');if(ifr)ifr.src='https://www.youtube.com/embed/'+yid+'?rel=0'+(sec?'&start='+sec+'&autoplay=1':'');
+      const ifr=o.querySelector('iframe');if(ifr)ifr.src='https://www.youtube.com/embed/'+vid+'?rel=0'+(sec?'&start='+sec+'&autoplay=1':'');
       toast('✓ Début enregistré'+(sec?' à '+sec+' s':'')+' · '+np+' programme(s)');
     }catch(e){toast('⚠ '+(e&&e.message||e));}
     sv.disabled=false;sv.textContent=t0;
@@ -540,13 +541,36 @@ async function pagePrograms(pid){
     const lk=(t)=>nrm(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,'')).join(' ');
     const rows=UNC.map((u,i)=>{const m=LIB.find(e=>lk(e.name)===lk(u[0]));
       const ims=(m&&m.images||[]).slice(0,2).map(q=>'<img src="'+esc(imgUrl(q))+'" style="width:110px;height:84px;object-fit:cover;border-radius:6px">').join('');
-      return '<div class="row vcr" data-i="'+i+'" style="gap:10px;align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--bd,#ddd);padding:8px 0"><div class="row" style="gap:4px">'+(ims||'<span class="muted">(pas d\'image)</span>')+'</div><div style="flex:1;min-width:200px"><b>'+esc(u[0])+'</b><div class="muted" style="font-size:12px">'+esc(m?((m.equipment||'')+' · '+(m.primaryMuscles||[]).join(', ')):'')+'</div><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+u[1]+'"><img src="https://img.youtube.com/vi/'+u[1]+'/mqdefault.jpg" style="width:160px;border-radius:6px;margin-top:6px"></a><div class="muted" style="font-size:12px">'+esc(u[2])+'</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm vok" data-i="'+i+'">✓ Bon, utiliser ce lien</button><button class="btn sm vno" data-i="'+i+'">✗ Pas bon</button></div></div></div>';}).join('');
+      return '<div class="row vcr" data-i="'+i+'" style="gap:10px;align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--bd,#ddd);padding:8px 0"><div class="row" style="gap:4px">'+(ims||'<span class="muted">(pas d\'image)</span>')+'</div><div style="flex:1;min-width:200px"><b>'+esc(u[0])+'</b><div class="muted" style="font-size:12px">'+esc(m?((m.equipment||'')+' · '+(m.primaryMuscles||[]).join(', ')):'')+'</div><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+u[1]+'"><img src="https://img.youtube.com/vi/'+u[1]+'/mqdefault.jpg" style="width:160px;border-radius:6px;margin-top:6px"></a><div class="muted" style="font-size:12px">'+esc(u[2])+'</div><div class="row" style="gap:6px;margin-top:6px;align-items:center"><span class="muted">Début :</span><input class="vst" data-i="'+i+'" placeholder="25, 0:25 ou lien" style="width:100px"></div><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm vok" data-i="'+i+'">✓ Bon, utiliser ce lien</button><button class="btn sm vno" data-i="'+i+'">✗ Pas bon</button></div><div class="row" style="gap:6px;margin-top:6px"><input class="vlk" data-i="'+i+'" placeholder="Ou colle un autre lien (avec son temps)" style="flex:1;min-width:0"><button class="btn sm vls" data-i="'+i+'">🔗 Lien</button></div></div></div>';}).join('');
     const o=modal('<h2 style="margin:0">Vidéos à vérifier (<span id="vcn">'+UNC.length+'</span>)</h2><div class="muted">À gauche, les 2 images de l\'exercice. Clique sur la vignette pour voir la vidéo. « Bon » enregistre le lien dans la bibliothèque et dans tous les programmes.</div><div style="max-height:65vh;overflow:auto">'+rows+'</div><div class="row" style="justify-content:flex-end"><button class="btn" id="vcl">Fermer</button></div>');
     o.querySelector('#vcl').onclick=()=>o.remove();
     const done=(el)=>{el.remove();const n=o.querySelectorAll('.vcr').length;const c=o.querySelector('#vcn');if(c)c.textContent=n;};
+    o.querySelectorAll('.vst').forEach(inp=>inp.oninput=()=>{const r=inp.closest('.vcr'),u=UNC[+inp.dataset.i],iv=inp.value.trim(),mm=iv.match(/^(?:(\d+):)?(\d+)$/),sec=/^https?:/i.test(iv)?(+ytStart(iv)||0):(mm?(mm[1]?+mm[1]*60:0)+ +mm[2]:0);const a=r.querySelector('a[href*="youtube.com/watch"]');if(a)a.href='https://www.youtube.com/watch?v='+u[1]+(sec?'&t='+sec:'');});
+    o.querySelectorAll('.vls').forEach(b=>b.onclick=async()=>{
+      const u=UNC[+b.dataset.i],inp=b.closest('.vcr').querySelector('.vlk'),url=(inp.value||'').trim();
+      if(!/^https?:\/\//i.test(url)||!ytId(url))return toast('Colle un lien YouTube qui commence par https://');
+      b.disabled=true;const t0=b.textContent;b.textContent='⏳';
+      try{
+        const key=lk(u[0]);
+        const {data:cust,error:e1}=await sb.from('custom_exercises').select('*');if(e1)throw e1;
+        const row=(cust||[]).find(c=>lk(c.name)===key);
+        if(row){const {error}=await sb.from('custom_exercises').update({video_url:url}).eq('id',row.id);if(error)throw error;}
+        else{const m=LIB.find(e=>lk(e.name)===key);const rec={name:u[0],muscles:m&&m.primaryMuscles?m.primaryMuscles.slice(0,1):[],equipment:(m&&m.equipment)||'',instructions:'',video_url:url,image_url:''};const {error}=await sb.from('custom_exercises').insert(rec);if(error)throw error;}
+        const {data:all,error:e2}=await sb.from('programs').select('id,data');if(e2)throw e2;
+        let np=0;
+        for(const p of all){let ch=false;
+          for(const d of (p.data&&p.data.days)||[])for(const e of d.exercises||[]){if(lk(e.name)!==key)continue;e.video=url;ch=true;}
+          if(ch){const {error}=await sb.from('programs').update({data:p.data,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)throw error;np++;}}
+        try{await loadLib()}catch(e){}
+        done(b.closest('.vcr'));toast('✓ Lien enregistré · '+np+' programme(s)');
+      }catch(e){toast('⚠ '+(e&&e.message||e));b.disabled=false;b.textContent=t0;}
+    });
     o.querySelectorAll('.vno').forEach(b=>b.onclick=()=>done(b.closest('.vcr')));
     o.querySelectorAll('.vok').forEach(b=>b.onclick=async()=>{
-      const u=UNC[+b.dataset.i],url='https://www.youtube.com/watch?v='+u[1];b.disabled=true;const t0=b.textContent;b.textContent='⏳';
+      const u=UNC[+b.dataset.i];const stv=((b.closest('.vcr').querySelector('.vst')||{}).value||'').trim();let ssec=0;
+      if(/^https?:\/\//i.test(stv)){ssec=+ytStart(stv)||0;}
+      else if(stv){const mm=stv.match(/^(?:(\d+):)?(\d+)$/);if(!mm)return toast('Début : écris les secondes (25), minutes:secondes (0:25) ou colle un lien');ssec=(mm[1]?+mm[1]*60:0)+ +mm[2];}
+      const url='https://www.youtube.com/watch?v='+u[1]+(ssec?'&t='+ssec:'');b.disabled=true;const t0=b.textContent;b.textContent='⏳';
       try{
         const key=lk(u[0]);
         const {data:cust,error:e1}=await sb.from('custom_exercises').select('*');if(e1)throw e1;
@@ -1296,7 +1320,7 @@ async function upFile(file,kind){
   return sb.storage.from('exercices').getPublicUrl(path).data.publicUrl;
 }
 function ytId(u){const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:'';}
-function ytStart(u){const m=String(u||'').match(/[?&#]t=(\d+)/);return m?m[1]:'';}
+function ytStart(u){const m=String(u||'').match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?(?=[&#]|$)/);if(!m||(m[1]==null&&m[2]==null&&m[3]==null))return '';const n=(+(m[1]||0))*3600+(+(m[2]||0))*60+(+(m[3]||0));return n?String(n):'';}
 function ytEmbed(u){const id=ytId(u);if(!id)return '';if(location.protocol==='file:'){const st0=ytStart(u);return `<a href="https://www.youtube.com/watch?v=${id}${st0?'&t='+st0:''}" target="_blank" rel="noopener" style="display:block;position:relative"><img src="https://img.youtube.com/vi/${id}/hqdefault.jpg" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block" alt=""><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px;color:#fff;text-shadow:0 2px 12px #000">▶</span></a><div class="muted" style="margin-top:4px">Clique pour regarder sur YouTube (le lecteur intégré demande que le portail soit hébergé en ligne).</div>`;}const st=ytStart(u);return `<iframe src="https://www.youtube.com/embed/${id}?rel=0${st?'&start='+st:''}" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px" allow="accelerometer; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;}
 function modal(html){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px;overflow:auto';o.innerHTML='<div class="card" style="width:100%;max-width:640px;display:grid;gap:10px">'+html+'</div>';document.body.appendChild(o);o.addEventListener('mousedown',e=>{if(e.target===o)o.remove()});return o;}
 function showVideo(url,title){

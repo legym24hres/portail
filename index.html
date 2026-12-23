@@ -294,10 +294,34 @@ function mvImages(el){
 function showMove(el){
   const {L,im,name,video}=mvImages(el); const yid=ytId(video); if(!im.length&&!yid)return;
   const o=modal('<div class="row" style="justify-content:space-between"><h2 style="margin:0">'+esc(name)+'</h2><button class="btn sm" id="mvx">✕</button></div>'+
-    (yid?'<div style="position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000"><iframe src="https://www.youtube.com/embed/'+yid+'?rel=0" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>':'')+
+    (yid?'<div style="position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000"><iframe src="https://www.youtube.com/embed/'+yid+'?rel=0'+(ytStart(video)?'&start='+ytStart(video):'')+'" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>':'')+
     (im.length?'<div style="text-align:center"><img id="mvi" src="'+esc(imgUrl(im[0]))+'" style="max-width:100%;max-height:'+(yid?'22vh':'65vh')+';border-radius:12px;background:var(--card2)"></div>':'')+
     '<div class="muted" style="text-align:center">'+(im.length>1?'Mouvement: début ↔ fin':'')+(L&&L.primaryMuscles?' · '+esc(L.primaryMuscles.join(', ')):'')+'</div>'+
-    (video?'<div style="text-align:center"><a href="'+esc(video)+'" target="_blank" rel="noopener" style="color:var(--sky)">▶ Ouvrir sur YouTube</a></div>':''));
+    (video?'<div style="text-align:center"><a href="'+esc(video)+'" target="_blank" rel="noopener" style="color:var(--sky)">▶ Ouvrir sur YouTube</a></div>':'')+
+    (yid&&typeof sb!=='undefined'?'<div class="row" style="gap:6px;justify-content:center;align-items:center"><span class="muted">Début de l\'exercice :</span><input id="mvst" value="'+(ytStart(video)||'')+'" placeholder="ex. 25 ou 0:25" style="width:110px"><button class="btn sm" id="mvsv">Enregistrer</button></div>':''));
+  const sv=o.querySelector('#mvsv');if(sv)sv.onclick=async()=>{
+    const raw=(o.querySelector('#mvst').value||'').trim();let sec=0;
+    if(raw){const m=raw.match(/^(?:(\d+):)?(\d+)$/);if(!m)return toast('Écris les secondes (25) ou minutes:secondes (0:25)');sec=(m[1]?+m[1]*60:0)+ +m[2];}
+    sv.disabled=true;const t0=sv.textContent;sv.textContent='⏳';
+    try{
+      const nu='https://www.youtube.com/watch?v='+yid+(sec?'&t='+sec:'');
+      const lk=(t)=>nrm(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.replace(/s$/,'')).join(' ');
+      const key=lk(name);
+      const {data:cust,error:e1}=await sb.from('custom_exercises').select('*');if(e1)throw e1;
+      const row=(cust||[]).find(c=>lk(c.name)===key);
+      if(row){const {error}=await sb.from('custom_exercises').update({video_url:nu}).eq('id',row.id);if(error)throw error;}
+      else{const rec={name:name,muscles:L&&L.primaryMuscles?L.primaryMuscles.slice(0,1):[],equipment:(L&&L.equipment)||'',instructions:'',video_url:nu,image_url:''};const {error}=await sb.from('custom_exercises').insert(rec);if(error)throw error;}
+      const {data:all,error:e2}=await sb.from('programs').select('id,data');if(e2)throw e2;
+      let np=0;
+      for(const pr of all){let ch=false;
+        for(const d of (pr.data&&pr.data.days)||[])for(const e of d.exercises||[]){if(lk(e.name)!==key)continue;if(e.video&&ytId(e.video)&&ytId(e.video)!==yid)continue;e.video=nu;ch=true;}
+        if(ch){const {error}=await sb.from('programs').update({data:pr.data,updated_at:new Date().toISOString()}).eq('id',pr.id);if(error)throw error;np++;}}
+      try{await loadLib()}catch(e){}
+      const ifr=o.querySelector('iframe');if(ifr)ifr.src='https://www.youtube.com/embed/'+yid+'?rel=0'+(sec?'&start='+sec+'&autoplay=1':'');
+      toast('✓ Début enregistré'+(sec?' à '+sec+' s':'')+' · '+np+' programme(s)');
+    }catch(e){toast('⚠ '+(e&&e.message||e));}
+    sv.disabled=false;sv.textContent=t0;
+  };
   let k=0,t=null;if(im.length>1)t=setInterval(()=>{k=(k+1)%im.length;const e=o.querySelector('#mvi');if(e)e.src=imgUrl(im[k])},700);
   const close=()=>{if(t)clearInterval(t);o.remove()};
   o.querySelector('#mvx').onclick=close;

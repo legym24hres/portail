@@ -260,7 +260,7 @@ async function loadLib(){
     const {data} = await sb.from('custom_exercises').select('*');
     (data||[]).forEach(c=>LIB.push({id:'c_'+c.id,name:c.name,primaryMuscles:c.muscles,equipment:c.equipment,images:c.image_url?[c.image_url]:(ytId(c.video_url)?['https://img.youtube.com/vi/'+ytId(c.video_url)+'/mqdefault.jpg']:[]),custom:true,video:c.video_url||c.video_file||'',instructions:c.instructions||''}));
     {const cn=new Set(LIB.filter(e=>e.custom).map(e=>nrm(e.name)));LIB=LIB.filter(e=>e.custom||!cn.has(nrm(e.name)));}
-    LIB.forEach(e=>{if(!e.video){const u=vmapUrl(e.name);if(u)e.video=u;}});
+    LIB.forEach(e=>{if(!e.video){const u=vmapUrl(e.name);if(u)e.video=u;}if(!(e.images&&e.images[0])&&ytId(e.video))e.images=['https://img.youtube.com/vi/'+ytId(e.video)+'/mqdefault.jpg'];});
     const ms=[...new Set(LIB.flatMap(e=>e.primaryMuscles||[]))].sort();
     const es=[...new Set(LIB.map(e=>e.equipment).filter(Boolean))].sort();
     $('#mus').innerHTML='<option value="">Tous les muscles</option><option value="__cardio">🏃 Cardio</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join('');

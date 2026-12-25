@@ -319,7 +319,7 @@ function showMove(el){
         for(const d of (pr.data&&pr.data.days)||[])for(const e of d.exercises||[]){if(lk(e.name)!==key)continue;if(e.video&&ytId(e.video)&&ytId(e.video)!==yid)continue;e.video=nu;ch=true;}
         if(ch){const {error}=await sb.from('programs').update({data:pr.data,updated_at:new Date().toISOString()}).eq('id',pr.id);if(error)throw error;np++;}}
       try{await loadLib()}catch(e){}
-      const ifr=o.querySelector('iframe');if(ifr)ifr.src='https://www.youtube.com/embed/'+vid+'?rel=0'+(sec?'&start='+sec+'&autoplay=1&mute=1':'');
+      const ifr=o.querySelector('iframe');if(ifr){const en2=ytEndA(nu);ifr.setAttribute('data-ys',String(sec||0));ifr.src='https://www.youtube.com/embed/'+vid+'?rel=0'+(sec?'&start='+sec+'&autoplay=1&mute=1':'')+(en2?'&end='+en2+(sec?'':'&autoplay=1&mute=1'):'')+'&enablejsapi=1';}
       toast('✓ Début enregistré'+(sec?' à '+sec+' s':'')+' · '+np+' programme(s)');
     }catch(e){toast('⚠ '+(e&&e.message||e));}
     sv.disabled=false;sv.textContent=t0;
